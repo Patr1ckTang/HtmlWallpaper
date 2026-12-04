@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aurora</title>
+<style>
+  html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+  body { background: #080e20; }
+  .light { position: absolute; width: 95vmax; height: 95vmax; border-radius: 50%; }
+  .mint {
+    top: -50%; left: -28%;
+    background: radial-gradient(circle, #0b7f72 0, #0f485b 33%, transparent 66%);
+    animation: drift 20s ease-in-out infinite alternate;
+  }
+  .blue {
+    right: -33%; bottom: -60%;
+    background: radial-gradient(circle, #30448e 0, #192c59 38%, transparent 67%);
+    animation: drift 25s ease-in-out infinite alternate-reverse;
+  }
+  @keyframes drift { to { transform: translate(20%, 13%) scale(1.15); } }
+</style>
+</head>
+<body><div class="light mint"></div><div class="light blue"></div></body>
+</html>

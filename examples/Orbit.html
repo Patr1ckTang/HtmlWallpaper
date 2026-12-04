@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbit</title>
+<style>
+  html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+  body { display: grid; place-items: center; background: radial-gradient(ellipse, #46272d, #150e18 74%); }
+  .orbit { position: absolute; width: 52vmin; aspect-ratio: 1; border: 1px solid #d99c8150; border-radius: 50%; }
+  .wide { width: 73vmin; border-color: #d99c8133; }
+  .track { animation: rotate 19s linear infinite; }
+  .track::before {
+    content: ""; position: absolute; top: 50%; left: 100%; transform: translate(-50%, -50%);
+    width: 2vmin; aspect-ratio: 1; border-radius: 50%; background: #ffe3b5; box-shadow: 0 0 4vmin #ff7a54;
+  }
+  .core { width: 15vmin; aspect-ratio: 1; border-radius: 50%; background: #a55249; box-shadow: 0 0 14vmin #c8694e80; }
+  @keyframes rotate { to { transform: rotate(1turn); } }
+</style>
+</head>
+<body><div class="orbit wide"></div><div class="orbit track"></div><div class="core"></div></body>
+</html>
