@@ -3,8 +3,8 @@
 101 ICON "assets/HtmlWallpaper.ico"
 
 1 VERSIONINFO
-FILEVERSION 1,0,1,0
-PRODUCTVERSION 1,0,1,0
+FILEVERSION 1,0,2,0
+PRODUCTVERSION 1,0,2,0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -15,7 +15,7 @@ BEGIN
             VALUE "ProductName", "HtmlWallpaper"
             VALUE "FileDescription", "HtmlWallpaper"
             VALUE "OriginalFilename", "HtmlWallpaper.exe"
-            VALUE "FileVersion", "1.0.1.0"
+            VALUE "FileVersion", "1.0.2.0"
         END
     END
     BLOCK "VarFileInfo"

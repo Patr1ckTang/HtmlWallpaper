@@ -53,6 +53,40 @@ LRESULT CALLBACK wallpaper_proc(HWND window, UINT message, WPARAM wParam, LPARAM
     return DefWindowProcW(window, message, wParam, lParam);
 }
 
+bool is_deskgo_desktop(HWND window) {
+    wchar_t cls[64]{};
+    if (!GetClassNameW(window, cls, ARRAYSIZE(cls)) ||
+        std::wstring_view(cls) != L"TXMiniSkin" || !IsWindowVisible(window)) return false;
+
+    if (const auto parent = GetParent(window)) {
+        if (!FindWindowExW(parent, nullptr, L"SHELLDLL_DefView", nullptr)) return false;
+    } else {
+        // DeskGo can also draw the desktop in a top-level window spanning all displays.
+        RECT rect{};
+        if (!(GetWindowLongPtrW(window, GWL_STYLE) & WS_POPUP) || !GetWindowRect(window, &rect))
+            return false;
+        const int left = GetSystemMetrics(SM_XVIRTUALSCREEN);
+        const int top = GetSystemMetrics(SM_YVIRTUALSCREEN);
+        const int right = left + GetSystemMetrics(SM_CXVIRTUALSCREEN);
+        const int bottom = top + GetSystemMetrics(SM_CYVIRTUALSCREEN);
+        // The desktop overlay can stop one pixel short of the virtual screen edge.
+        if (rect.left != left || rect.top != top || rect.right != right ||
+            (rect.bottom != bottom && rect.bottom != bottom - 1)) return false;
+    }
+
+    DWORD pid{};
+    GetWindowThreadProcessId(window, &pid);
+    const auto process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) return false;
+    wchar_t path[32768]{};
+    DWORD size = ARRAYSIZE(path);
+    const auto queried = QueryFullProcessImageNameW(process, 0, path, &size);
+    CloseHandle(process);
+    if (!queried) return false;
+    const auto separator = wcsrchr(path, L'\\');
+    return _wcsicmp(separator ? separator + 1 : path, L"DesktopMgr64.exe") == 0;
+}
+
 }
 
 std::vector<Display> connected_displays() {
@@ -93,20 +127,15 @@ bool DesktopLayer::valid() const {
 HWND deskgo_desktop_window() {
     HWND found{};
     EnumWindows([](HWND host, LPARAM data) -> BOOL {
+        auto& result = *reinterpret_cast<HWND*>(data);
+        if (is_deskgo_desktop(host)) {
+            result = host;
+            return FALSE;
+        }
         if (!FindWindowExW(host, nullptr, L"SHELLDLL_DefView", nullptr)) return TRUE;
         for (HWND view{}; (view = FindWindowExW(host, view, L"TXMiniSkin", nullptr));) {
-            if (!IsWindowVisible(view)) continue;
-            DWORD pid{};
-            GetWindowThreadProcessId(view, &pid);
-            HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-            if (!process) continue;
-            wchar_t path[32768]{};
-            DWORD size = ARRAYSIZE(path);
-            const bool matches = QueryFullProcessImageNameW(process, 0, path, &size) &&
-                (_wcsicmp(wcsrchr(path, L'\\') ? wcsrchr(path, L'\\') + 1 : path, L"DesktopMgr64.exe") == 0);
-            CloseHandle(process);
-            if (matches) {
-                *reinterpret_cast<HWND*>(data) = view;
+            if (is_deskgo_desktop(view)) {
+                result = view;
                 return FALSE;
             }
         }
@@ -208,7 +237,7 @@ std::optional<RECT> foreground_cover() {
     wchar_t cls[64]{};
     GetClassNameW(window, cls, 64);
     if (std::wstring_view(cls) == L"Progman" || std::wstring_view(cls) == L"WorkerW") return std::nullopt;
-    if (std::wstring_view(cls) == L"TXMiniSkin" && window == deskgo_desktop_window()) return std::nullopt;
+    if (std::wstring_view(cls) == L"TXMiniSkin" && is_deskgo_desktop(window)) return std::nullopt;
     DWORD cloaked{};
     DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
     if (cloaked) return std::nullopt;

@@ -33,6 +33,10 @@ user32.GetAncestor.argtypes = (w.HWND, w.UINT)
 user32.GetAncestor.restype = w.HWND
 user32.WindowFromPoint.argtypes = (w.POINT,)
 user32.WindowFromPoint.restype = w.HWND
+user32.GetForegroundWindow.restype = w.HWND
+user32.GetCursorPos.argtypes = (c.POINTER(w.POINT),)
+user32.SetCursorPos.argtypes = (c.c_int, c.c_int)
+user32.mouse_event.argtypes = (w.DWORD, w.DWORD, w.DWORD, w.DWORD, w.WPARAM)
 user32.GetDC.argtypes = (w.HWND,)
 user32.GetDC.restype = w.HDC
 user32.ReleaseDC.argtypes = (w.HWND, w.HDC)
@@ -147,6 +151,35 @@ def check_desktop_input(pid):
         assert name.value == expected, f"Desktop input went to {name.value}"
 
 
+def click_deskgo_secondary(pid):
+    bounds = wallpaper_windows(pid)
+    left, top, right, bottom = next(rect for rect in bounds if
+                                    not (rect[0] <= 0 < rect[2] and rect[1] <= 0 < rect[3]))
+    point = w.POINT((left + right) // 2, (top + bottom) // 2)
+    target = user32.WindowFromPoint(point)
+    name = c.create_unicode_buffer(64)
+    user32.GetClassNameW(target, name, len(name))
+    assert name.value == "TXMiniSkin", f"Secondary desktop click would hit {name.value}"
+    previous = w.POINT()
+    assert user32.GetCursorPos(c.byref(previous))
+    try:
+        assert user32.SetCursorPos(point.x, point.y)
+        user32.mouse_event(0x0002, 0, 0, 0, 0)  # Left button down.
+        user32.mouse_event(0x0004, 0, 0, 0, 0)  # Left button up.
+        time.sleep(0.5)  # Let the app process its deferred foreground update.
+        foreground = user32.GetForegroundWindow()
+        target_pid, foreground_pid = w.DWORD(), w.DWORD()
+        user32.GetWindowThreadProcessId(target, c.byref(target_pid))
+        user32.GetWindowThreadProcessId(foreground, c.byref(foreground_pid))
+        user32.GetClassNameW(foreground, name, len(name))
+        assert target_pid.value and foreground_pid.value == target_pid.value, (
+            f"DeskGo did not receive foreground focus after click: {name.value}")
+        assert wallpaper_windows(pid) == bounds and wallpaper_colors(pid) == ["A", "B"], (
+            "Clicking the DeskGo desktop must leave both wallpapers visible")
+    finally:
+        user32.SetCursorPos(previous.x, previous.y)
+
+
 def seed(root):
     index = root / "settings.json"
     for wall_id, color in zip(IDs[:2], ("#137472", "#c15c34")):
@@ -211,6 +244,8 @@ def main():
             wait_for("the desktop visibly displays two different wallpapers",
                      lambda: wallpaper_colors(proc.pid) == ["A", "B"], timeout=4)
             check_desktop_input(proc.pid)
+            if os.environ.get("PAPER_TEST_DESKGO") == "1":
+                click_deskgo_secondary(proc.pid)
 
             command(hwnd, entry=2, screen=0)
             wait_for("previous wallpapers restored after failed switch",
